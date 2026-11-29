@@ -16,7 +16,7 @@
    DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/채널ID/웹훅토큰
    ```
 
-3. 두 번째 실행부터: `setup.bat`을 다시 실행하면 준비된 환경으로 `main.py`가 바로 실행됩니다.
+3. 두 번째 실행부터: `setup.bat`을 다시 실행하면 준비된 환경으로 `main.py`가 바로 실행됩니다. 실행이 끝나면 `[SUCCESS]` 또는 `[FAILED]`가 표시됩니다.
 
 ---
 
@@ -35,7 +35,7 @@ ced_goodmornye/
 ├── deadlines.json       # 마감 일정 목록 (YYYY-MM-DD 형식)
 ├── requirements.txt     # 필요한 Python 패키지 목록
 ├── .env.example         # 환경 변수 입력 양식
-├── .gitignore           # 민감 파일(.env, 서비스 계정 JSON 등) Git 제외 목록
+├── .gitignore           # Git 제외 목록 (.env 포함, 서비스 계정 키 파일은 아래 주의 참고)
 └── README.md            # 사용 설명서
 ```
 
@@ -45,8 +45,10 @@ ced_goodmornye/
 
 1. **Python 3.10 이상** (설치 시 `Add Python to PATH` 체크 권장)
 2. **Google Cloud 서비스 계정 JSON 키 파일**
-   * Vertex AI API(`aiplatform.googleapis.com`)가 켜진 프로젝트의 서비스 계정 키
+   * Vertex AI API(`aiplatform.googleapis.com`)가 **사용 설정**된 프로젝트의 서비스 계정 키
+   * 서비스 계정에 **Vertex AI 사용자(Vertex AI User)** 역할이 있어야 합니다.
    * 프로젝트/리전에서 사용 가능한 Gemini 모델 ID 확인 필요
+   * ⚠️ 키 파일은 **프로젝트 폴더 밖**(예: `C:\keys\gcp-key.json`)에 보관하고, `.env`에는 전체 경로를 적는 것을 권장합니다. 현재 `.gitignore`는 `.env`만 제외하고 서비스 계정 키 파일 이름은 제외하지 않으므로, 프로젝트 폴더 안에 두면 `git add .` 때 올라갈 수 있습니다.
 3. **Discord 웹훅 URL**
    * 메시지를 받을 Discord 채널 설정에서 생성한 웹훅 주소
 
@@ -110,20 +112,33 @@ python main.py
 
 ---
 
----
-
 ## 🔄 자동 실행 (GitHub Actions)
 
 `.github/workflows/morning.yml`에 설정되어 있어, 매일 **한국 시간 오전 7시**(UTC 22:00)에 자동으로 브리핑이 전송됩니다. GitHub의 **Actions** 탭에서 `Run workflow` 버튼으로 수동 실행도 할 수 있습니다.
 
-자동 실행을 쓰려면 저장소의 **Settings → Secrets and variables → Actions**에 아래 값을 등록하세요.
+자동 실행을 쓰려면 저장소의 **Settings → Secrets and variables → Actions → Repository secrets**에 아래 값을 등록하세요.
 
 | Secret 이름 | 설명 |
 | --- | --- |
+| `GCP_SA_KEY` | 서비스 계정 JSON 키 파일의 **전체 내용** (`{`로 시작해 `}`로 끝나는 텍스트 전체) |
 | `DISCORD_WEBHOOK_URL` | 브리핑을 받을 Discord 웹훅 URL |
-| `GEMINI_API_KEY` | 워크플로에서 전달하는 키 (아래 ⚠️ 참고) |
 
-> ⚠️ **참고**: 현재 `main.py`는 Vertex AI 서비스 계정 인증(`GOOGLE_APPLICATION_CREDENTIALS`)을 사용하지만, 워크플로는 `GEMINI_API_KEY`만 전달합니다. 자동 실행에서 Gemini 인증이 실패하면 서비스 계정 키를 Secret으로 등록하고 워크플로에서 파일로 복원하는 방식으로 맞춰야 합니다.
+### 워크플로가 하는 일
+
+1. 코드를 내려받고 Python 3.10과 `requirements.txt`의 패키지를 설치합니다.
+2. `GCP_SA_KEY` 값을 실행 서버 안의 임시 파일(`gcp-key.json`)로 만들고, 그 경로를 `GOOGLE_APPLICATION_CREDENTIALS`로 등록합니다. 실행이 끝나면 서버와 함께 사라지며 저장소에는 올라가지 않습니다.
+3. `main.py`를 실행합니다. Discord 전송에 실패하면 종료 코드 `1`로 끝나서 Actions 실행 기록에 **실패(빨간 ✕)**로 표시됩니다.
+
+### 자동 실행에서 날씨 지역 바꾸기
+
+GitHub Actions에서는 `.env`를 쓰지 않습니다. `morning.yml`의 `Run main script` 단계에 있는 값을 수정하세요.
+
+```yaml
+env:
+  WEATHER_CITY: Seoul
+  WEATHER_LAT: "37.5665"
+  WEATHER_LON: "126.9780"
+```
 
 ---
 
@@ -144,7 +159,7 @@ python main.py
 
 ### 날씨 지역 변경
 
-기본 지역은 서울입니다. `.env`에 아래 값을 추가하면 다른 지역의 날씨를 받을 수 있습니다.
+기본 지역은 서울입니다. `.env`에 아래 값을 추가하면 다른 지역의 날씨를 받을 수 있습니다. (GitHub Actions는 위의 `morning.yml` 설정을 사용합니다.)
 
 ```env
 WEATHER_CITY=Busan
@@ -152,8 +167,8 @@ WEATHER_LAT=35.1796
 WEATHER_LON=129.0756
 ```
 
-* 세 값 중 하나라도 비어 있으면 서울 기본값이 사용됩니다.
-* 위도/경도가 숫자가 아니면 경고를 출력하고 서울 기본값을 씁니다.
+* **세 값을 함께 입력하세요.** 값마다 따로 처리되어, 비어 있는 값만 서울 기본값(`Seoul` / `37.5665` / `126.9780`)으로 대체됩니다. 예를 들어 `WEATHER_CITY=Busan`만 적으면 도시 이름은 부산이지만 날씨는 서울 좌표로 조회됩니다.
+* 위도/경도가 숫자가 아니면 경고를 출력하고 해당 값만 서울 기본값을 씁니다.
 * 날씨 설명은 영어(예: `Clear sky`)로 받아오고, 최종 브리핑은 Gemini가 한국어로 작성합니다.
 
 ### Gemini 모델 및 프로젝트 변경
@@ -186,8 +201,11 @@ model="publishers/google/models/gemini-3.8-flash"  # ← 사용 가능한 모델
 * `title`: 브리핑에 표시될 일정 이름
 * `date`: `YYYY-MM-DD` 형식. 다른 형식이면 D-Day 계산 오류가 납니다.
 * 출력 예시: `D-3`, `D-Day`, `마감 지남 (2일 전)`
-* **자동 정리**: 봇을 실행할 때마다 마감일이 **5일 넘게 지난 일정은 파일에서 삭제**됩니다. 마감 후 5일까지는 "마감 지남"으로 표시됩니다.
+* **자동 정리**: 봇을 실행할 때마다 마감일이 **5일 넘게 지난 일정은 `deadlines.json`에서 삭제**됩니다. 마감 후 5일까지는 "마감 지남"으로 표시됩니다.
+  * 내 컴퓨터에서 실행하면 파일이 실제로 바뀌므로, 커밋하기 전에 변경 내용을 확인하세요.
+  * GitHub Actions에서는 실행 서버 안의 파일만 바뀌고 저장소에는 반영되지 않습니다.
 * 등록된 일정이 없으면 "현재 등록된 일정이 없습니다."라고 표시됩니다.
+* **알려진 한계**: GitHub Actions 서버는 UTC 시간을 기준으로 오늘 날짜를 계산합니다. 한국 시간 오전 7시에는 서버의 날짜가 하루 전이라, 자동 실행의 D-Day가 실제보다 하루 더 남은 것으로 표시될 수 있습니다.
 
 ---
 
@@ -228,7 +246,11 @@ model="publishers/google/models/gemini-3.8-flash"  # ← 사용 가능한 모델
 
 ## ⚠️ 주의 및 문제 해결
 
-* **인증 키 파일(`.json`)과 `.env`는 Git에 올리지 않기**: 개인/서비스 계정 정보가 들어 있으므로 `.gitignore`에 제외되어 있는지 항상 확인하세요.
-* **`401` / `403` 권한·인증 오류**: `GOOGLE_APPLICATION_CREDENTIALS` 경로와 서비스 계정 권한을 확인하고, Vertex AI 서비스 계정 인증 시 `GEMINI_API_KEY` / `GOOGLE_API_KEY` 환경 변수가 섞이지 않았는지 점검하세요.
+* **인증 키 파일(`.json`)과 `.env`는 Git에 올리지 않기**: 개인/서비스 계정 정보가 들어 있습니다. `.gitignore`는 `.env`만 제외하므로, 서비스 계정 키 파일은 프로젝트 폴더 밖에 보관하세요. 실수로 올렸다면 파일만 지우지 말고 Google Cloud 콘솔에서 해당 키를 삭제하고 새로 발급받아야 합니다.
+* **`403` 권한·인증 오류**
+  * 메시지에 `SERVICE_DISABLED` 또는 `has not been used in project ... or it is disabled`가 있으면: 해당 프로젝트에서 Vertex AI API(`aiplatform.googleapis.com`)가 꺼져 있는 것입니다. 오류 메시지의 링크로 이동해 **사용 설정**한 뒤 몇 분 후 다시 실행하세요.
+  * `PERMISSION_DENIED`가 계속되면 서비스 계정에 **Vertex AI 사용자** 역할이 있는지 확인하세요.
+* **`401` 인증 오류**: `GOOGLE_APPLICATION_CREDENTIALS` 경로가 맞는지, 그리고 Vertex AI 서비스 계정 인증 시 `GEMINI_API_KEY` / `GOOGLE_API_KEY` 환경 변수가 섞이지 않았는지 점검하세요.
+* **GitHub Actions에서만 인증 실패**: Secret 이름이 `GCP_SA_KEY`와 정확히 같은지, 값에 JSON 파일 **전체**(`{`부터 `}`까지)가 들어갔는지 확인하세요. 일부만 붙여 넣으면 인증에 실패합니다.
 * **`404` 모델·리전 오류**: 현재 프로젝트에서 호출 가능한 Gemini 모델 ID와 리전(`location`)이 코드와 맞는지 확인하세요.
-* **Discord 전송 실패**: `.env`의 `DISCORD_WEBHOOK_URL`이 비어 있거나 오타가 없는지 확인하세요.
+* **Discord 전송 실패**: `.env`(Actions는 Secret)의 `DISCORD_WEBHOOK_URL`이 비어 있거나 오타가 없는지 확인하세요.
