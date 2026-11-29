@@ -1,4 +1,4 @@
-# 모닝 브리핑 봇 프로젝트 보고서
+# 모닝 브리핑 봇 프로젝트
 
 창의적공학설계 (AD) 7조 · 작성: 손세영 (팀장) · 저장소: https://github.com/seeyeongson/ced_goodmornye
 
