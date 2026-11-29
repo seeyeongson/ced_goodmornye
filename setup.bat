@@ -1,84 +1,92 @@
 @echo off
 chcp 65001 >nul
-setlocal enabledelayedexpansion
 
 echo ==========================================
-echo   모닝 브리핑 봇 설정 및 실행 도우미
+echo   Morning Briefing Bot Setup and Runner
 echo ==========================================
 echo.
 
-REM 1. Python 설치 확인
+REM 1. Check Python
 where python >nul 2>nul
-if errorlevel 1 (
-    echo [오류] Python이 설치되어 있지 않습니다.
-    echo Python 3.10 이상을 설치하고 "Add Python to PATH"를 체크한 뒤 다시 실행하세요.
-    pause
-    exit /b 1
-)
+if errorlevel 1 goto NO_PYTHON
 
-REM 2. 가상환경(.venv) 생성
-if not exist ".venv\Scripts\python.exe" (
-    echo [1/4] 가상환경(.venv)을 생성하는 중...
-    python -m venv .venv
-    if errorlevel 1 (
-        echo [오류] 가상환경 생성에 실패했습니다.
-        pause
-        exit /b 1
-    )
-) else (
-    echo [1/4] 기존 가상환경(.venv)을 사용합니다.
-)
+REM 2. Create virtual environment (.venv)
+if exist ".venv\Scripts\python.exe" goto USE_EXISTING_VENV
+echo [1/4] Creating virtual environment (.venv)...
+python -m venv .venv
+if errorlevel 1 goto VENV_ERROR
+goto INSTALL_DEPS
 
-REM 3. 의존성 패키지 설치
-if exist "requirements.txt" (
-    echo [2/4] 필수 패키지를 설치하는 중...
-    ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
-    ".venv\Scripts\pip.exe" install -r requirements.txt
-    if errorlevel 1 (
-        echo [오류] 패키지 설치 중 문제가 발생했습니다.
-        pause
-        exit /b 1
-    )
-) else (
-    echo [경고] requirements.txt 파일이 없습니다. 패키지 설치를 건너뜁니다.
-)
+:USE_EXISTING_VENV
+echo [1/4] Using existing virtual environment (.venv).
 
-REM 4. .env 파일 확인 및 생성
-echo [3/4] 환경 변수(.env) 파일을 확인하는 중...
-if not exist ".env" (
-    if exist ".env.example" (
-        copy ".env.example" ".env" >nul
-        echo [안내] .env 파일이 없어 .env.example을 복사해 .env를 생성했습니다.
-    ) else (
-        (
-            echo GOOGLE_APPLICATION_CREDENTIALS=서비스계정-키파일.json
-            echo DISCORD_WEBHOOK_URL=여기에_디스코드_웹훅_URL_입력
-        ) > ".env"
-        echo [안내] 기본 .env 파일을 생성했습니다.
-    )
-    echo.
-    echo [중요] .env 파일에 인증 파일 경로와 DISCORD_WEBHOOK_URL을 입력한 뒤
-    echo        setup.bat을 다시 실행해 주세요!
-    notepad ".env"
-    pause
-    exit /b 0
-)
+:INSTALL_DEPS
+REM 3. Install dependencies
+if not exist "requirements.txt" goto NO_REQ
+echo [2/4] Installing dependencies from requirements.txt...
+".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
+".venv\Scripts\pip.exe" install -r requirements.txt
+if errorlevel 1 goto PIP_ERROR
+goto CHECK_ENV
 
-REM Vertex AI 서비스 계정 인증 시 API 키 환경 변수 간섭 방지(현재 배치 세션 한정)
+:NO_REQ
+echo [WARN] requirements.txt not found. Skipping package installation.
+
+:CHECK_ENV
+REM 4. Check or create .env file
+echo [3/4] Checking .env file...
+if exist ".env" goto RUN_BOT
+
+if exist ".env.example" goto COPY_ENV_EXAMPLE
+> ".env" echo GOOGLE_APPLICATION_CREDENTIALS=service-account-key.json
+>> ".env" echo DISCORD_WEBHOOK_URL=your_discord_webhook_url_here
+echo [INFO] Created default .env file.
+goto PROMPT_ENV
+
+:COPY_ENV_EXAMPLE
+copy ".env.example" ".env" >nul
+echo [INFO] Created .env from .env.example.
+
+:PROMPT_ENV
+echo.
+echo [ACTION REQUIRED] Fill in GOOGLE_APPLICATION_CREDENTIALS and DISCORD_WEBHOOK_URL
+echo                   in .env, then run setup.bat again.
+notepad ".env"
+pause
+exit /b 0
+
+:RUN_BOT
+REM Prevent API key env vars from interfering with Vertex AI service account auth
 set "GEMINI_API_KEY="
 set "GOOGLE_API_KEY="
 
-REM 5. 메인 스크립트 실행
-echo [4/4] 모닝 브리핑 봇(main.py)을 실행합니다...
+REM 5. Run main.py
+echo [4/4] Running main.py...
 echo.
 ".venv\Scripts\python.exe" main.py
 set "EXIT_CODE=%ERRORLEVEL%"
 
 echo.
 if %EXIT_CODE% equ 0 (
-    echo [완료] 실행이 정상적으로 끝났습니다.
+    echo [SUCCESS] Completed successfully.
 ) else (
-    echo [실패] 실행 중 오류가 발생했습니다. (종료 코드: %EXIT_CODE%)
+    echo [FAILED] Exited with error code: %EXIT_CODE%
 )
 pause
 exit /b %EXIT_CODE%
+
+:NO_PYTHON
+echo [ERROR] Python is not installed or not in PATH.
+echo Install Python 3.10+ with "Add Python to PATH" checked, then run again.
+pause
+exit /b 1
+
+:VENV_ERROR
+echo [ERROR] Failed to create virtual environment.
+pause
+exit /b 1
+
+:PIP_ERROR
+echo [ERROR] Failed to install dependencies.
+pause
+exit /b 1
