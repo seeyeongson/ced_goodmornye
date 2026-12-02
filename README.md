@@ -255,29 +255,182 @@ set "GOOGLE_API_KEY="
 - **인증 간섭 방지:** 서비스 계정 인증을 쓰는데 PC에 API 키 환경변수가 남아 있으면 의도와 다른 인증 경로를 탈 수 있습니다. 배치 창 안에서만 이 변수를 비워서 팀원 PC 설정을 바꾸지 않고 같은 방식으로 동작하게 했습니다.
 - **초기 세팅 자동화:** `setup.bat` 하나로 Python 확인, 가상환경 생성, 패키지 설치, `.env` 생성과 안내, 실행까지 이어집니다.
 
+**② 문서화**
+
+- 프로젝트 소개, 실행 방법, 설정 방법, 문제 해결을 README에 정리해서, 처음 보는 팀원도 설명만 보고 실행할 수 있게 했습니다.
+
 ### 파젤리 샤디 · 날씨 정보 수집
 
-<!-- 작성 안내: 본인이 맡은 부분 중 중요하게 생각하는 코드나 알고리즘을 코드 블록과 함께 설명하세요. -->
+Open-Meteo API로 현재 날씨를 가져오는 **`weather.py`의 `get_weather()`** 를 맡았습니다. API가 실패해도 프로그램 전체가 멈추지 않게 만드는 것을 가장 중요하게 생각했습니다.
 
-**중요하게 생각하는 부분 (코드 · 알고리즘 등)**
+**① 날씨 정보 수집과 변환 (`get_weather()`)**
 
+```python
+url = "https://api.open-meteo.com/v1/forecast"
+params = {
+    "latitude": latitude,
+    "longitude": longitude,
+    "current": "temperature_2m,weather_code",
+    "timezone": "Asia/Seoul",
+}
 
+response = requests.get(url, params=params, timeout=10)
+response.raise_for_status()
 
+data = response.json()
+current = data["current"]
+temperature = current["temperature_2m"]
+weather_code = current["weather_code"]
+
+# 날씨 코드를 영어 설명으로 변환
+weather = weather_descriptions.get(weather_code, "Unknown weather")
+
+return {
+    "city": city,
+    "temperature": temperature,
+    "weather": weather,
+    "status": "success",
+}
+```
+
+- `requests`로 Open-Meteo API(API 키 불필요)를 호출하고, JSON 응답에서 **현재 기온**과 **날씨 코드(WMO code)** 를 꺼냅니다.
+- `weather_descriptions` 딕셔너리로 WMO 코드를 날씨 설명(예: `0` → `Clear sky`)으로 바꿉니다. 목록에 없는 코드는 `Unknown weather`로 처리합니다.
+- 결과를 **Dictionary(`city`, `temperature`, `weather`, `status`)** 로 반환해서 `main.py`가 그대로 가져다 쓸 수 있게 했습니다.
+
+**② 오류 대응: Timeout 재시도와 대체 결과 반환**
+
+```python
+try:
+    # 타임아웃이 발생하면 한 번만 다시 요청
+    try:
+        response = requests.get(url, params=params, timeout=10)
+    except requests.exceptions.Timeout:
+        response = requests.get(url, params=params, timeout=10)
+
+    response.raise_for_status()
+    ...
+except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as error:
+    print("Weather API error:", error)
+    return {
+        "city": city,
+        "temperature": None,
+        "weather": "Weather information unavailable",
+        "status": "error",
+    }
+```
+
+- 개발 중 `Read timed out` 오류가 발생해서, `Timeout`일 때만 **한 번 재시도**하도록 했습니다. 일시적인 네트워크 지연은 재시도로 넘기고, 계속 실패하면 오류 처리로 넘어갑니다.
+- 네트워크 오류, 필수 값 누락(`ValueError`), 응답 구조 이상(`KeyError`, `TypeError`)을 한곳에서 잡아서 **예외를 밖으로 던지지 않고** `status: "error"` 결과를 반환합니다. 그래서 날씨를 못 가져와도 `main.py`는 계속 진행되고 브리핑이 끝까지 만들어집니다.
+- 기온이나 날씨 코드가 `None`이면 `ValueError`로 처리해서, 빈 값이 정상 결과처럼 쓰이는 일을 막았습니다.
+
+**③ `unittest.mock`으로 재시도 로직 테스트**
+
+- 실제 네트워크 없이 **첫 번째 요청은 Timeout, 두 번째 요청은 성공**하는 상황을 만들어, 재시도 후 정상 결과가 반환되는지 검증했습니다.
+- 가장 중요하게 생각한 점은 API 오류가 나도 프로그램이 안정적으로 대응하는 것입니다. 외부 API는 언제든 실패할 수 있으므로, 실패를 가정하고 예외 처리와 재시도, 테스트까지 갖추는 것이 중요하다고 생각했습니다.
 ### 한예성 · D-day·AI 브리핑
 
-<!-- 작성 안내: 본인이 맡은 부분 중 중요하게 생각하는 코드나 알고리즘을 코드 블록과 함께 설명하세요. -->
+마감 일정까지 남은 날을 계산하는 **D-day 기능(`get_d_days()`)** 과, 날씨와 일정을 Gemini에 넘겨 아침 브리핑 문장을 만드는 **AI 브리핑 기능(`generate_morning_briefing()`)** 을 맡았습니다.
 
-**중요하게 생각하는 부분 (코드 · 알고리즘 등)**
+**① 마감 일정 D-day 계산과 자동 정리 (`get_d_days()`)**
 
+```python
+today = datetime.today().date()
 
+for item in deadlines:
+    title = item["title"]
+    deadline = datetime.strptime(item["date"], "%Y-%m-%d").date()
+    diff = (deadline - today).days
+
+    # 마감 후 5일 초과 시 제거
+    if diff < -5:
+        continue
+
+    updated_deadlines.append(item)
+
+    if diff > 0:
+        results.append(f"{title}: D-{diff}")
+    elif diff == 0:
+        results.append(f"{title}: D-Day")
+    else:
+        results.append(f"{title}: 마감 지남 ({abs(diff)}일 전)")
+```
+
+- `deadlines.json`에 `title`과 `date`만 적어 두면, 오늘 날짜와의 차이(`diff`)로 `D-3`, `D-Day`, `마감 지남`을 구분해 문장으로 만듭니다.
+- 마감이 **5일 넘게 지난 일정은 목록에서 빼고** 파일에도 다시 저장해서, 일정 파일이 계속 길어지지 않게 했습니다.
+- 파일이 없거나 형식이 틀려도 `try/except`로 `D-Day 계산 오류: ...` 문구를 반환해서 프로그램이 멈추지 않습니다.
+
+**② AI 브리핑 생성과 재시도 (`generate_morning_briefing()`)**
+
+```python
+prompt = f"""
+당신은 대학생을 위한 AI 모닝 브리핑 도우미입니다.
+
+날씨:
+{weather_text}
+
+마감 일정:
+{d_day_text}
+
+다음을 포함하여 150~200자 내외의 한국어 브리핑을 작성하세요.
+- 오늘의 날씨 요약
+- 가장 임박한 일정
+- 오늘의 우선순위 제안
+- 긍정적인 응원 문구
+"""
+
+for _ in range(3):
+    try:
+        response = client.models.generate_content(
+            model="publishers/google/models/gemini-3.8-flash",
+            contents=prompt,
+        )
+        return response.text
+    except Exception as e:
+        print(f"Gemini 재시도 중: {e}")
+        time.sleep(3)
+
+return (
+    "AI 서버가 현재 혼잡합니다.\n\n"
+    f"날씨: {weather_text}\n\n"
+    f"일정:\n{d_day_text}"
+)
+```
+
+- 프롬프트에 **날씨와 D-day 결과를 그대로 넣고**, 포함할 내용(날씨 요약, 임박한 일정, 우선순위, 응원)과 길이(150~200자)를 지정해서 매일 비슷한 형식의 브리핑이 나오게 했습니다.
+- AI 서버가 일시적으로 실패할 수 있어서 **최대 3번, 3초 간격으로 재시도**하고, 모두 실패하면 AI 문장 대신 날씨와 일정을 그대로 보여 주는 **대체 메시지**를 보냅니다. AI가 응답하지 못해도 사용자는 오늘의 정보를 받을 수 있습니다.
 
 ### 이주민 · Discord 전송·문서화
 
-<!-- 작성 안내: 본인이 맡은 부분 중 중요하게 생각하는 코드나 알고리즘을 코드 블록과 함께 설명하세요. -->
+완성된 브리핑을 Discord 채널로 보내는 **`send_discord()`** 와, 프로젝트를 다른 사람이 이해하고 실행할 수 있게 하는 **문서화**를 맡았습니다.
 
-**중요하게 생각하는 부분 (코드 · 알고리즘 등)**
+**① Discord Webhook 전송과 실패 처리 (`send_discord()`)**
 
+```python
+def send_discord(message):
+    webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
 
+    if not webhook_url:
+        print("❌ Discord Webhook URL이 설정되지 않았습니다.")
+        return False
+
+    if not message:
+        print("❌ 전송할 메시지가 없습니다.")
+        return False
+
+    try:
+        response = requests.post(webhook_url, json={"content": message}, timeout=10)
+        response.raise_for_status()
+        print("✅ Discord 메시지 전송 성공!")
+        return True
+
+    except requests.exceptions.RequestException as e:
+        print(f"❌ Discord 메시지 전송 실패: {e}")
+        return False
+```
+
+- 웹훅 주소를 코드에 적지 않고 **환경변수(`DISCORD_WEBHOOK_URL`)** 에서 읽습니다. 주소가 공개 저장소에 노출되지 않게 하기 위해서입니다.
+- 전송 전에 **주소가 없는 경우**와 **보낼 메시지가 비어 있는 경우**를 먼저 확인해서, 원인을 구분해 안내합니다.
+- 전송 결과를 `True/False`로 반환하고, `main.py`는 실패하면 종료 코드 1로 끝납니다. 그래서 전송 실패가 조용히 지나가지 않고 GitHub Actions에서 실패로 표시됩니다.
 
 ---
 
@@ -314,10 +467,14 @@ set "GOOGLE_API_KEY="
 
 **느낀 점**
 
+날짜 계산은 단순해 보여도 `D-3`, `D-Day`, 마감 지남처럼 경우를 나눠야 결과가 자연스럽다는 것을 배웠습니다. AI 기능은 프롬프트에 날씨와 일정을 넣고 형식을 지정하는 것만으로도 브리핑이 크게 달라졌고, 서버가 실패할 때를 대비해 재시도와 대체 메시지를 넣어야 실제로 쓸 수 있는 기능이 된다고 느꼈습니다.
 
 
 **향후 수정할 부분**
 
+- `datetime.today()`는 실행하는 컴퓨터의 시간대를 따르므로, GitHub Actions(UTC 기준) 실행 시 한국 날짜와 하루 어긋날 수 있습니다. `ZoneInfo("Asia/Seoul")`로 한국 시간 기준 날짜를 쓰기
+- `deadlines.json`에서 지난 일정을 지우는 작업이 Actions 서버에서만 일어나 저장소에는 반영되지 않으므로, 자동 정리 방식을 다시 설계하기
+- Google Cloud 프로젝트 번호와 모델 이름이 코드에 직접 적혀 있으므로 환경변수나 설정 파일로 분리하기
 
 
 ### 이주민
@@ -326,11 +483,14 @@ set "GOOGLE_API_KEY="
 
 **느낀 점**
 
+만든 기능을 다른 사람이 쓸 수 있게 하려면 코드만큼 설명이 중요하다는 것을 느꼈습니다. Webhook 주소를 코드에 적지 않고 환경변수로 분리하고, 전송이 실패했을 때 원인을 구분해서 알려 주는 과정에서 보안과 사용자 안내를 함께 고려해야 한다는 점을 배웠습니다.
 
 
 **향후 수정할 부분**
 
-
+- Discord 메시지는 2000자 제한이 있으므로, 브리핑이 길어질 때 나눠서 보내거나 잘라서 보내는 처리 추가하기
+- 단순 텍스트 대신 Embed 형식을 써서 날씨와 일정을 항목별로 보기 좋게 표시하기
+- 전송 실패 시 한 번 더 재시도하거나, 실패했을 때 따로 알려 주는 기능 추가하기
 
 ---
 
