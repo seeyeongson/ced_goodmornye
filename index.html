@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>손세영 - 모닝 브리핑 봇 팀 프로젝트</title>
+</head>
+<body>
+  <h1>모닝 브리핑 봇</h1>
+  <p>창의적공학설계 AD 7조 | 팀장 손세영</p>
+
+  <h2>프로젝트 소개</h2>
+  <p>날씨와 마감 일정(D-Day)을 모아 AI가 아침 브리핑을 작성하고, Discord로 매일 아침 전송하는 봇입니다. 여러 앱을 따로 확인하는 번거로움을 줄이는 것이 목표입니다.</p>
+
+  <h2>주요 기능</h2>
+  <ul>
+    <li>Open-Meteo API로 현재 기온과 날씨 조회</li>
+    <li>마감 일정 기준 D-Day 계산 (5일이 지난 일정은 자동 삭제)</li>
+    <li>Google Gemini(Vertex AI)로 150~200자 한국어 브리핑 작성</li>
+    <li>Discord 웹훅 전송</li>
+    <li>GitHub Actions로 매일 오전 7시(한국 시간) 자동 실행</li>
+  </ul>
+
+  <h2>사용 기술</h2>
+  <p>Python 3.10+, requests, google-genai, python-dotenv, GitHub Actions, Discord Webhook, Open-Meteo API</p>
+
+  <h2>나의 역할 (팀장)</h2>
+  <p>저장소 구성, 자동화(GitHub Actions) 설정, README 문서 작성을 맡았습니다.</p>
+
+  <h2>팀원</h2>
+  <p>파젤리 샤디(날씨 수집), 한예성(D-Day·Gemini 브리핑), 이주민(Discord 전송·문서화)</p>
+
+  <h2>프로젝트 저장소</h2>
+  <p><a href="https://github.com/seeyeongson/ced_goodmornye">GitHub 저장소 보기</a></p>
+</body>
+</html>
