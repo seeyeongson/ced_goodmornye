@@ -37,7 +37,7 @@
       height: 60px;
     }
     .logo { font-weight: 800; color: var(--accent); letter-spacing: 0.5px; }
-    nav ul { list-style: none; display: flex; gap: 22px; font-size: 14px; }
+    nav ul { list-style: none; display: flex; gap: 20px; font-size: 14px; flex-wrap: wrap; }
     nav a { text-decoration: none; color: var(--muted); }
     nav a:hover { color: var(--text); }
 
@@ -47,9 +47,7 @@
       font-family: monospace; font-size: 13px;
       color: var(--accent); letter-spacing: 1px;
     }
-    .hero h1 {
-      font-size: 48px; line-height: 1.25; margin: 16px 0;
-    }
+    .hero h1 { font-size: 48px; line-height: 1.25; margin: 16px 0; }
     .hero p { font-size: 18px; color: var(--muted); max-width: 620px; }
     .btns { margin-top: 32px; display: flex; gap: 12px; flex-wrap: wrap; }
     .btn {
@@ -62,9 +60,7 @@
 
     /* 섹션 */
     section { padding: 72px 0; border-top: 1px solid var(--line); }
-    .sec-title {
-      display: flex; align-items: baseline; gap: 12px; margin-bottom: 28px;
-    }
+    .sec-title { display: flex; align-items: baseline; gap: 12px; margin-bottom: 28px; }
     .sec-num { font-family: monospace; color: var(--accent); font-size: 14px; }
     .sec-title h2 { font-size: 26px; }
 
@@ -73,6 +69,7 @@
       border-radius: 14px; padding: 28px;
     }
     .panel p + p { margin-top: 10px; }
+    .panel .sub { color: var(--muted); font-size: 15px; margin-top: 18px; }
 
     .grid {
       display: grid; gap: 16px;
@@ -92,6 +89,12 @@
       padding: 4px 10px; border-radius: 6px;
     }
 
+    pre {
+      background: #0a0f1c; border: 1px solid var(--line);
+      border-radius: 10px; padding: 16px; margin-top: 16px;
+      overflow-x: auto; font-size: 13px; color: var(--accent2);
+    }
+
     .project {
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 14px; padding: 28px;
@@ -105,6 +108,9 @@
     }
     .project .link:hover { text-decoration: underline; }
 
+    ul.plain { padding-left: 20px; color: var(--muted); }
+    ul.plain li { margin-top: 8px; }
+
     footer {
       padding: 36px 0 48px; border-top: 1px solid var(--line);
       color: var(--muted); font-size: 14px; text-align: center;
@@ -112,7 +118,7 @@
 
     @media (max-width: 640px) {
       .hero h1 { font-size: 34px; }
-      nav ul { gap: 14px; font-size: 13px; }
+      nav ul { gap: 12px; font-size: 13px; }
       .sec-title h2 { font-size: 22px; }
     }
   </style>
@@ -127,6 +133,8 @@
         <li><a href="#features">기능</a></li>
         <li><a href="#stack">기술</a></li>
         <li><a href="#team">팀</a></li>
+        <li><a href="#role">역할</a></li>
+        <li><a href="#reflect">느낀 점</a></li>
         <li><a href="#project">저장소</a></li>
       </ul>
     </div>
@@ -210,10 +218,82 @@
       </div>
       <div class="panel">
         <p><strong>손세영 · 팀장</strong></p>
-        <p>저장소 구성, GitHub Actions 자동화 설정, README 작성을 맡았습니다.</p>
-        <p style="color: var(--muted); font-size: 15px; margin-top: 18px;">
-          팀원: 파젤리 샤디(날씨 수집), 한예성(D-Day·Gemini 브리핑), 이주민(Discord 전송·문서화)
-        </p>
+        <p>저장소와 브랜치를 관리하고, 개발 환경과 자동화를 맡았습니다.</p>
+        <p class="sub">팀원: 파젤리 샤디(날씨 수집), 한예성(D-Day·Gemini 브리핑), 이주민(Discord 전송·문서화)</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="role">
+    <div class="container">
+      <div class="sec-title">
+        <span class="sec-num">05</span>
+        <h2>나의 역할 · 개발 환경과 자동화</h2>
+      </div>
+      <div class="panel">
+        <p>같은 코드가 팀원의 PC와 GitHub Actions에서 모두 똑같이 동작하도록 실행 환경과 자동화를 맡았습니다.</p>
+      </div>
+
+      <div class="grid" style="margin-top: 16px;">
+        <div class="card">
+          <h3>GitHub Actions 자동 실행</h3>
+          <p>GitHub Actions의 cron은 UTC 기준이라 한국 시간 오전 7시를 UTC 22:00으로 바꿔 설정했습니다. 수동 실행 버튼도 넣어 아침까지 기다리지 않고 테스트할 수 있습니다.</p>
+          <pre><code>on:
+  schedule:
+    - cron: '0 22 * * *'  # UTC 22:00 = KST 07:00
+  workflow_dispatch:</code></pre>
+        </div>
+        <div class="card">
+          <h3>인증 정보 보관</h3>
+          <p>서비스 계정 JSON은 코드에 넣지 않고 GitHub Secret에 보관합니다. 실행할 때만 파일로 복원하고, 이후 SDK가 자동으로 인증합니다.</p>
+        </div>
+        <div class="card">
+          <h3>실행 환경 분리</h3>
+          <p>GitHub Actions가 자동으로 설정하는 값으로 로컬과 Actions를 구분합니다. 로컬에서 .env가 없으면 설정 방법을 안내하고 종료합니다.</p>
+        </div>
+        <div class="card">
+          <h3>지역 설정 분리</h3>
+          <p>도시, 위도, 경도를 코드에 고정하지 않고 환경변수로 뺐습니다. 값이 잘못되면 경고를 출력하고 서울 기본값으로 대체합니다.</p>
+        </div>
+        <div class="card">
+          <h3>실패 감지</h3>
+          <p>전송이 실패하면 종료 코드 1을 반환합니다. Actions에서는 실패로 표시되고, 로컬에서는 setup.bat이 [FAILED]로 알려 줍니다.</p>
+        </div>
+        <div class="card">
+          <h3>초기 세팅과 문서화</h3>
+          <p>setup.bat 하나로 Python 확인, 가상환경 생성, 패키지 설치, .env 안내, 실행까지 이어집니다. README에는 실행 방법과 문제 해결을 정리했습니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reflect">
+    <div class="container">
+      <div class="sec-title">
+        <span class="sec-num">06</span>
+        <h2>느낀 점</h2>
+      </div>
+      <div class="panel">
+        <p>팀장으로서 저장소와 브랜치를 관리하고 GitHub Actions 자동 실행을 설정하면서, 같은 코드라도 실행 환경에 따라 결과가 달라질 수 있다는 점을 직접 겪었습니다.</p>
+        <p>cron의 UTC 기준을 몰라서 시간을 한 번에 맞추지 못했고, 원격 push 충돌과 Actions 인증 오류를 해결하면서 코드보다 실행 환경을 먼저 확인해야 한다는 것을 배웠습니다.</p>
+        <p>지역 설정을 환경변수로 분리하고 README를 정비하면서, 팀원 누구나 같은 방식으로 실행할 수 있게 만드는 것이 팀장의 중요한 역할이라고 느꼈습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="future">
+    <div class="container">
+      <div class="sec-title">
+        <span class="sec-num">07</span>
+        <h2>향후 수정할 부분</h2>
+      </div>
+      <div class="panel">
+        <ul class="plain">
+          <li>지역 설정은 도시, 위도, 경도 세 값이 모두 있을 때만 쓰고, 하나라도 없으면 서울 기본값 전체를 사용하도록 묶어서 처리하기</li>
+          <li>.gitignore에 서비스 계정 키 파일 이름(service-account-key.json, gcp-key.json)을 추가하기</li>
+          <li>Google Cloud 프로젝트 번호를 main.py에 직접 적지 않고 환경변수로 분리하기</li>
+          <li>requirements.txt에 패키지 버전을 고정하고, 자동 실행이 실패했을 때 알려 주는 기능 추가하기</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -221,7 +301,7 @@
   <section id="project">
     <div class="container">
       <div class="sec-title">
-        <span class="sec-num">05</span>
+        <span class="sec-num">08</span>
         <h2>프로젝트 저장소</h2>
       </div>
       <div class="project">
