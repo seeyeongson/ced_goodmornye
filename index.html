@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff4f6">
+  <meta name="description" content="한예성의 프로젝트 포트폴리오. 직접 선택한 프로젝트만 소개합니다.">
+  <title>Projects | 한예성 포트폴리오</title>
+  <style>
+    :root{--bg:#fff4f6;--ink:#37283b;--muted:#735e70;--pink:#b84f77;--line:#ecd5dc;--white:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.65}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto}header{padding:26px 0 8px}.top{display:flex;justify-content:space-between;align-items:center}.brand{font-weight:850;text-decoration:none;color:var(--ink);letter-spacing:-.04em}.brand span{color:var(--pink)}.nav{display:flex;gap:22px;color:var(--muted);font-size:.93rem}.nav a{text-decoration:none}
+    main{padding:38px 0 76px}h1{font-size:2.15rem;line-height:1.2;letter-spacing:-.05em;margin:0 0 28px}h1 small{font-size:.95rem;color:var(--muted);letter-spacing:0;vertical-align:middle;margin-left:5px}
+    .controls{display:grid;grid-template-columns:1fr 190px;gap:12px;margin-bottom:18px}.controls input,.controls select{width:100%;height:54px;border:1px solid var(--line);border-radius:16px;background:white;padding:0 18px;color:var(--ink);font:inherit;outline:none}.controls input:focus,.controls select:focus{border-color:var(--pink);box-shadow:0 0 0 3px #b84f771c}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{min-height:230px;background:var(--white);border:1px solid var(--line);border-radius:22px;padding:24px;display:flex;flex-direction:column;transition:transform .18s,border-color .18s,box-shadow .18s}.card:hover{transform:translateY(-3px);border-color:var(--pink);box-shadow:0 12px 28px #57334b0c}.kind{font-size:.78rem;letter-spacing:.08em;font-weight:800;color:var(--pink)}h2{font-size:1.35rem;line-height:1.35;margin:18px 0 8px;letter-spacing:-.03em}.desc{margin:0;color:var(--muted)}.meta{margin-top:auto;padding-top:25px;color:var(--muted);font-size:.87rem}.meta a{color:var(--pink);text-decoration:none;font-weight:700}.meta a:hover{text-decoration:underline}.empty{display:none;padding:26px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);background:#ffffff9c}
+    footer{border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:.87rem}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.wrap{width:calc(100% - 30px)}.nav{gap:13px;font-size:.85rem}.controls{grid-template-columns:1fr}.grid{grid-template-columns:1fr}main{padding-top:25px}.card{min-height:205px}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap top"><a class="brand" href="./">hanyeseong<span>.</span></a><nav class="nav"><a href="#projects">Projects</a><a href="https://github.com/hanyeseong6-gif" target="_blank" rel="noreferrer">GitHub ↗</a></nav></div></header>
+  <main class="wrap" id="projects">
+    <h1>Projects <small id="count">(1)</small></h1>
+    <div class="controls"><input id="search" type="search" placeholder="프로젝트 검색" aria-label="프로젝트 검색"><select id="language" aria-label="언어 선택"><option value="all">모든 언어</option><option value="Python">Python</option></select></div>
+    <div class="grid" id="grid">
+      <article class="card" data-name="모닝 브리핑 봇 morning briefing bot" data-language="Python">
+        <div class="kind">TEAM PROJECT</div>
+        <h2>Morning Briefing Bot</h2>
+        <p class="desc">날씨와 마감 일정을 모아 AI 아침 브리핑을 Discord로 보내는 자동화 서비스</p>
+        <div class="meta">Python · 창의적공학설계 AD 7조 · <a href="morning-briefing.html">프로젝트 보기 →</a> · <a href="README.md" target="_blank">README ↗</a></div>
+      </article>
+    </div>
+    <p class="empty" id="empty">검색 결과가 없습니다.</p>
+  </main>
+  <footer><div class="wrap">직접 선택한 프로젝트만 소개하는 포트폴리오</div></footer>
+  <script>
+    const search=document.querySelector('#search'),language=document.querySelector('#language'),cards=[...document.querySelectorAll('.card')],count=document.querySelector('#count'),empty=document.querySelector('#empty');
+    function filter(){const q=search.value.trim().toLowerCase(),lang=language.value;let shown=0;for(const card of cards){const ok=card.dataset.name.includes(q)&&(lang==='all'||card.dataset.language===lang);card.hidden=!ok;if(ok)shown++}count.textContent=`(${shown})`;empty.style.display=shown?'none':'block'}
+    search.addEventListener('input',filter);language.addEventListener('change',filter);
+  </script>
+</body>
+</html>
